@@ -1,0 +1,259 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../codice/figure/}}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{0.5em}
+\setlist{itemsep=0.15em,topsep=0.3em}
+
+\definecolor{inchiostro}{HTML}{24324F}
+\definecolor{esp}{HTML}{D9622B}
+\definecolor{imp}{HTML}{1F8A8A}
+\definecolor{grigio}{HTML}{5B6B82}
+\definecolor{fondo}{HTML}{EEF2F6}
+
+\newtcolorbox{idea}[1][Idea chiave]{colback=fondo,colframe=inchiostro,fonttitle=\bfseries,title={#1},arc=2mm,boxrule=0.6pt}
+\newtcolorbox{esame}[1]{colback=imp!6,colframe=imp,fonttitle=\bfseries,title={#1},arc=2mm,boxrule=0.6pt,left=4pt,right=4pt,top=2pt,bottom=2pt}
+
+\lstset{
+  language=Python, basicstyle=\ttfamily\small,
+  keywordstyle=\color{inchiostro}\bfseries, commentstyle=\color{imp}\itshape, stringstyle=\color{esp},
+  numbers=left, numberstyle=\tiny\color{grigio}, numbersep=8pt,
+  frame=single, rulecolor=\color{grigio!50}, backgroundcolor=\color{fondo!60},
+  breaklines=true, showstringspaces=false, columns=fullflexible, keepspaces=true,
+  xleftmargin=1.5em, framexleftmargin=1.5em
+}
+\newcommand{\codice}[2]{\lstinputlisting[firstline=#1,lastline=#2,firstnumber=#1]{../codice/robertson.py}}
+\newcommand{\Esp}{\textcolor{esp}{\textbf{Eulero esplicito}}}
+\newcommand{\Imp}{\textcolor{imp}{\textbf{Eulero implicito}}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{inchiostro} Il problema di Robertson in breve\par}
+\vspace{0.3em}
+{\large Eulero esplicito ed Eulero implicito per un sistema stiff\par}
+\vspace{0.2em}
+{\color{grigio} Laboratorio di Calcolo per Chimica --- a.a.\ 2026/2027 --- Progetto n.\ 7 --- \textit{Per Roberta}}
+\end{center}
+
+\begin{idea}[Il progetto in 4 righe]
+Tre sostanze A, B, C reagiscono con velocità diversissime. Calcoliamo le loro concentrazioni per $t\in[0,40]$ con due metodi. \Esp\ è semplice ma \textbf{esplode} se il passo non è minuscolo; \Imp\ è più costoso ma \textbf{non esplode mai}. Il motivo è la \textbf{stiffness}: un processo velocissimo, ormai esaurito, che continua a imporre il passo ai metodi espliciti.
+\end{idea}
+
+% =====================================================================
+\section{Il problema}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Reazione & Costante & \\
+\midrule
+$A \to B$ & $k_1 = 0{,}04$ & lenta \\
+$B + B \to B + C$ & $k_2 = 3\cdot 10^{7}$ & velocissima \\
+$B + C \to A + C$ & $k_3 = 10^{4}$ & veloce \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+B è un \textbf{intermedio}: si forma lentamente da A e viene consumato subito. Per questo resta sempre piccolissimo ($\sim10^{-5}$). Con la legge di azione di massa, chiamando $y_1,y_2,y_3$ le concentrazioni di A, B, C:
+\[
+\begin{cases}
+y_1' = -k_1 y_1 + k_3 y_2 y_3\\
+y_2' = \phantom{-}k_1 y_1 - k_2 y_2^2 - k_3 y_2 y_3\\
+y_3' = \phantom{-}k_2 y_2^2
+\end{cases}
+\qquad y(0)=(1,0,0),\quad t\in[0,40].
+\]
+È un sistema \textbf{non lineare} senza soluzione esatta. Sommando le tre equazioni si ottiene $y_1'+y_2'+y_3'=0$, quindi \textbf{la massa si conserva}: $y_1+y_2+y_3=1$ sempre. Lo usiamo come controllo del codice.
+
+Nel calcolo serve anche la \textbf{Jacobiana}, la matrice delle derivate $\partial f_i/\partial y_j$:
+\[
+J=\begin{pmatrix}
+-k_1 & k_3 y_3 & k_3 y_2\\
+k_1 & -2k_2y_2 - k_3y_3 & -k_3y_2\\
+0 & 2k_2y_2 & 0
+\end{pmatrix}.
+\]
+
+% =====================================================================
+\section{I due metodi}
+
+Il computer avanza a \textbf{passi} di lunghezza $h$, come un film fotogramma per fotogramma. In un passo la variazione vera è l'integrale di $f$, che approssimiamo con un \textbf{rettangolo}:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+& Idea & Formula \\
+\midrule
+\Esp & pendenza all'\textbf{inizio}: ``guardo e salto'' & $y_{n+1} = y_n + h\, f(y_n)$ \\[2pt]
+\Imp & pendenza alla \textbf{fine}: ``scelgo dove atterrare'' & $y_{n+1} = y_n + h\, f(y_{n+1})$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item L'esplicito si calcola \textbf{direttamente}: costa una valutazione di $f$ per passo.
+  \item Nell'implicito $y_{n+1}$ sta da entrambe le parti: a ogni passo si risolve il sistema non lineare $G(z) = z - y_n - h f(z) = 0$ con il \textbf{metodo di Newton}. Si parte da $z=y_n$, si risolve $(I-hJ)\,\Delta z = -G(z)$, si aggiorna $z \leftarrow z+\Delta z$ e ci si ferma quando $|\Delta z|<10^{-12}$. Servono \textbf{3--4 iterazioni per passo}.
+  \item Entrambi sono \textbf{del primo ordine}: l'errore locale è $O(h^2)$ e quello globale $O(h)$, cioè \textbf{dimezzando $h$ l'errore si dimezza}.
+\end{itemize}
+
+\needspace{10\baselineskip}
+\textbf{Nel codice} (i numeri sono le righe di \texttt{robertson.py}):
+\codice{67}{68}
+\codice{92}{102}
+
+% =====================================================================
+\section{Stabilità e stiffness}
+
+\subsection*{Il moltiplicatore}
+Si prova il metodo sull'\textbf{equazione test} $y'=\lambda y$ con $\lambda<0$, cioè una cinetica del primo ordine che decade a zero. A ogni passo il metodo moltiplica $y$ per un numero fisso:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+& Moltiplicatore & Decade se\ldots \\
+\midrule
+\Esp & $1 + h\lambda$ & $|1+h\lambda|<1 \iff h < 2/|\lambda|$ \\
+\Imp & $1/(1 + h|\lambda|)$ & sempre: è tra 0 e 1 per ogni $h$ (\textbf{A-stabile}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Se il moltiplicatore è minore di $-1$, il segno cambia a ogni passo e il valore cresce: sono \textbf{oscillazioni che esplodono}. Con $|\lambda|=3400$: l'esplicito con $h=5\cdot10^{-4}$ ha moltiplicatore $-0{,}7$ (decade), con $h=10^{-3}$ ha $-2{,}4$ (\textbf{esplode}); l'implicito con $h=1$ ha $0{,}0003$ (decade).
+
+\subsection*{Chi è $\lambda$ nel nostro sistema}
+Un piccolo errore $e$ evolve come $e' \approx J\,e$: i $\lambda$ sono gli \textbf{autovalori della Jacobiana}, calcolati lungo la soluzione con \texttt{np.linalg.eigvals}. Sono tre:
+\begin{itemize}
+  \item $\lambda = 0$: la massa totale, che non cambia;
+  \item $|\lambda|$ da $0{,}4$ a $0{,}02$: \textbf{dinamica lenta}, A che si trasforma in C;
+  \item $|\lambda|$ da $2200$ a $3400$: \textbf{dinamica veloce}, B che si forma e si consuma. Vale circa $2k_2y_2 + k_3y_3$, e $1/|\lambda|\approx 3\cdot10^{-4}$ è il tempo di vita di B.
+\end{itemize}
+Da qui il limite per l'esplicito:
+\[
+h < \frac{2}{\max|\lambda|} = \frac{2}{3390} \approx 5{,}9\cdot10^{-4}
+\qquad\Rightarrow\qquad \text{almeno } 68\,000 \text{ passi su } [0,40].
+\]
+
+\subsection*{La stiffness}
+\begin{idea}[Definizione]
+Un problema è \textbf{stiff} quando, per i metodi espliciti, il passo è limitato dalla \textbf{stabilità} e non dalla \textbf{precisione}. Succede quando ci sono scale di tempo molto diverse e quella veloce si è già esaurita.
+\end{idea}
+B raggiunge il suo equilibrio già a $t\approx10^{-3}$: dopo, tutte le curve sono lisce e basterebbe $h\approx0{,}1$. L'esplicito però deve usare $h<5{,}9\cdot10^{-4}$, \textbf{170 volte più piccolo}, fino a $t=40$. Il rapporto fra scala veloce e lenta è $10^4$--$10^5$.
+
+\textbf{Collegamento con la chimica:} è l'\textbf{approssimazione dello stato stazionario} per B. A $t=40$ la formazione $k_1y_1 = 0{,}02863$ e il consumo $k_2y_2^2 + k_3y_2y_3 = 0{,}02865$ coincidono. La stiffness è il lato numerico dello stato stazionario.
+
+% =====================================================================
+\section{Il codice in breve}
+Lo script \texttt{codice/robertson.py} (NumPy + Matplotlib) contiene:
+\begin{itemize}
+  \item \texttt{f(y)} e \texttt{jacobiana(y)}: il modello chimico;
+  \item \texttt{eulero\_esplicito(h)}: si ferma se una concentrazione supera 1, segno sicuro di instabilità;
+  \item \texttt{eulero\_implicito(h)}: con Newton dentro il ciclo;
+  \item \texttt{runge\_kutta\_4(h)}: \textbf{solo come riferimento}, con $h=10^{-4}$. Il problema non ha soluzione esatta e serve un metodo molto più preciso (ordine 4) per misurare gli errori;
+  \item l'\textbf{errore} è relativo a $t=40$, il peggiore fra le tre specie. È relativo perché B vale $\sim10^{-5}$ e A, C $\sim10^{-1}$.
+\end{itemize}
+Riferimento: $y(40) \approx (0{,}7158;\ 9{,}19\cdot10^{-6};\ 0{,}2842)$.
+
+% =====================================================================
+\section{I risultati in 6 grafici}
+
+\begin{center}\includegraphics[width=\textwidth]{01_stiffness.pdf}\end{center}
+\textbf{1 --- Stiffness.} A sinistra il modulo degli autovalori: la curva veloce (B) sta intorno a 2000--3400, quella lenta (A$\to$C) tra $0{,}4$ e $0{,}02$. A destra il loro rapporto, da $10^4$ a $10^5$. Il problema diventa sempre più stiff perché si accumula C.
+
+\begin{center}\includegraphics[width=\textwidth]{02_soluzione.pdf}\end{center}
+\textbf{2 --- Soluzione.} Esplicito ($h=5\cdot10^{-4}$, linee) e implicito ($h=0{,}01$, cerchi) coincidono. A cala, C cresce; B sale in un istante a $3{,}6\cdot10^{-5}$ e poi cala lentamente. L'asse dei tempi è logaritmico per vedere sia la fase rapida sia quella lenta.
+
+\begin{center}
+\includegraphics[width=0.49\textwidth]{03_instabilita_esplicito.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{04_implicito_passi_grandi.pdf}
+\end{center}
+\textbf{3 --- L'esplicito esplode} (a sinistra). Con $h=2\cdot10^{-3}$ esplode dopo 5 passi; con $h=10^{-3}$, appena sopra il limite, oscilla (la banda arancione) e poi esplode a $t\approx9{,}3$; con $h=5\cdot10^{-4}$ è stabile.
+
+\textbf{4 --- L'implicito no} (a destra). Anche con $h=4$ (solo 10 passi) resta stabile; riducendo $h$ si avvicina al riferimento (linea nera). Il passo lo sceglie la precisione, non la paura di esplodere.
+
+\begin{center}
+\includegraphics[width=0.49\textwidth]{05_convergenza.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{06_conservazione_massa.pdf}
+\end{center}
+\textbf{5 --- Ordine di convergenza} (a sinistra). Errore in funzione di $h$, in scala log-log: rette di pendenza 1, quindi \textbf{ordine $p=1$} per entrambi ($p = \log_2[e(h)/e(h/2)]$ vale 0,98--1,00). Le due rette sono \textbf{la stessa}: a parità di passo i metodi sbagliano uguale (errore $\approx 0{,}0148\,h$). La linea rossa è il limite di stabilità: l'esplicito non può andare alla sua destra.
+
+\textbf{6 --- Massa} (a destra). $y_1+y_2+y_3-1$ resta sotto $10^{-14}$: è solo arrotondamento. Entrambi i metodi conservano esattamente la massa, quindi il codice è scritto bene.
+
+\needspace{12\baselineskip}
+\subsection*{Costo}
+\begin{center}
+\begin{tabular}{lrcc}
+\toprule
+Metodo & Passi & Errore & Newton/passo \\
+\midrule
+\textcolor{esp}{Esplicito}, $h=5\cdot10^{-4}$ & 80\,000 & $7\cdot10^{-6}$ & --- \\
+\textcolor{imp}{Implicito}, $h=1$ & 40 & $1{,}4\cdot10^{-2}$ & 4,3 \\
+\textcolor{imp}{Implicito}, $h=0{,}1$ & 400 & $1{,}5\cdot10^{-3}$ & 3,1 \\
+\textcolor{imp}{Implicito}, $h=0{,}01$ & 4\,000 & $1{,}5\cdot10^{-4}$ & 2,9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Un passo implicito costa circa 10 volte di più, ma ne servono molti meno. L'implicito vince con precisione moderata o intervalli lunghi. Se si vuole precisione altissima ($\sim10^{-6}$), essendo anch'esso di ordine 1, perde il vantaggio.
+
+% =====================================================================
+\section{Da ricordare}
+
+\begin{idea}[Le 6 cose]
+\begin{enumerate}[leftmargin=1.5em]
+  \item Robertson: tre reazioni con costanti fino a $10^9$ volte diverse; B è un intermedio velocissimo.
+  \item \Esp: $y_{n+1}=y_n+hf(y_n)$, semplice, ma stabile solo se $h<2/|\lambda|\approx5{,}9\cdot10^{-4}$.
+  \item \Imp: $y_{n+1}=y_n+hf(y_{n+1})$, Newton a ogni passo, stabile per ogni $h$ (A-stabile).
+  \item I $\lambda$ sono gli autovalori della Jacobiana; quello grande ($\approx 2k_2y_2+k_3y_3$) è legato al consumo di B.
+  \item Stiff = passo limitato dalla stabilità e non dalla precisione; è il lato numerico dello stato stazionario.
+  \item Entrambi di ordine 1, entrambi conservano la massa. Non stiff $\to$ esplicito; stiff $\to$ implicito.
+\end{enumerate}
+\end{idea}
+
+\needspace{8\baselineskip}
+\section{Domande d'esame lampo}
+
+\begin{esame}{Che differenza c'è tra i due metodi?}
+L'esplicito usa la pendenza all'inizio del passo e si calcola direttamente; l'implicito usa quella alla fine e richiede Newton a ogni passo. Stesso ordine (1); l'implicito è A-stabile.
+\end{esame}
+
+\begin{esame}{Che cos'è la stiffness?}
+Scale di tempo molto diverse: quella veloce (vita di B, $\sim3\cdot10^{-4}$) si esaurisce subito ma limita il passo dell'esplicito. Il passo è limitato dalla stabilità, non dalla precisione.
+\end{esame}
+
+\begin{esame}{Da dove viene $h<5{,}9\cdot10^{-4}$?}
+Dall'equazione test: l'esplicito moltiplica per $1+h\lambda$ e serve $h<2/|\lambda|$. Il $\lambda$ più grande della Jacobiana è circa 3390, quindi $h<2/3390$.
+\end{esame}
+
+\begin{esame}{Perché l'implicito è sempre stabile?}
+Moltiplica per $1/(1+h|\lambda|)$, che è sempre tra 0 e 1, qualunque sia $h$.
+\end{esame}
+
+\begin{esame}{Perché usate RK4?}
+Non c'è soluzione esatta: serve un riferimento molto più preciso (ordine 4, $h=10^{-4}$, stabile) per calcolare gli errori.
+\end{esame}
+
+\begin{esame}{Come avete verificato l'ordine?}
+Errore a $t=40$ per vari $h$, dimezzandolo: $p=\log_2[e(h)/e(h/2)]\approx1$. Nel grafico log-log le rette hanno pendenza 1.
+\end{esame}
+
+\begin{esame}{Allora l'implicito è sempre meglio?}
+No: ogni passo costa di più ed è più complesso da scrivere. Per problemi non stiff conviene l'esplicito.
+\end{esame}
+
+\end{document}

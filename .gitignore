@@ -1,0 +1,15 @@
+# Materiale non nostro (consegna del corso, esempio di un altro gruppo)
+*.pdf
+*.jpeg
+*.jpg
+!dispensa/*.pdf
+!codice/figure/*.pdf
+
+.venv/
+__pycache__/
+.DS_Store
+# File ausiliari di LaTeX
+*.aux
+*.log
+*.out
+*.toc
