@@ -1,0 +1,24 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\pagestyle{plain}
+
+\definecolor{inchiostro}{HTML}{24324F}
+\definecolor{esp}{HTML}{D9622B}
+\definecolor{imp}{HTML}{1F8A8A}
+\definecolor{grigio}{HTML}{5B6B82}
+
+\lstset{
+  language=Python, basicstyle=\ttfamily\small,
+  keywordstyle=\color{inchiostro}\bfseries, commentstyle=\color{imp}\itshape, stringstyle=\color{esp},
+  numbers=left, numberstyle=\tiny\color{grigio}, numbersep=8pt,
+  breaklines=true, showstringspaces=false, columns=fullflexible, keepspaces=true
+}
+
+\begin{document}
+\lstinputlisting{../codice/robertson.py}
+\end{document}
